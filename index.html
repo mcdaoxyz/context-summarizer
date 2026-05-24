@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Context Summarizer — ContextFlow</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;background:#0f172a;color:#e2e8f0;font-family:-apple-system,sans-serif;padding:20px}
+.container{max-width:700px;margin:40px auto}
+h1{text-align:center;font-size:28px;margin-bottom:8px}
+h1 span{background:linear-gradient(135deg,#8b5cf6,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sub{text-align:center;color:#64748b;margin-bottom:32px;font-size:14px}
+textarea{width:100%;height:200px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px;color:#fff;font-size:14px;font-family:inherit;resize:vertical;outline:none}
+textarea:focus{border-color:#8b5cf6}
+.controls{display:flex;gap:12px;margin:16px 0}
+select{flex:1;padding:12px;background:#1e293b;border:1px solid #334155;border-radius:8px;color:#fff;font-size:14px;outline:none}
+button{padding:12px 24px;background:linear-gradient(135deg,#8b5cf6,#06b6d4);color:#000;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:14px}
+button:hover{opacity:.9}
+.output{background:#111827;border:1px solid #8b5cf633;border-radius:12px;padding:16px;min-height:100px;font-size:14px;line-height:1.7;color:#c4b5fd;margin-top:16px}
+.output.empty{color:#475569;border-color:#334155}
+.stats{display:flex;gap:12px;margin:16px 0}
+.stat{flex:1;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px;text-align:center}
+.stat .num{font-size:22px;font-weight:700;color:#8b5cf6}
+.stat .label{font-size:11px;color:#64748b}
+.badge{display:inline-block;padding:4px 10px;background:#8b5cf620;border:1px solid #8b5cf633;border-radius:6px;font-size:11px;color:#8b5cf6;margin:4px 4px 0 0}
+.footer{text-align:center;color:#475569;font-size:12px;margin-top:40px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🧠 <span>Context Summarizer</span></h1>
+<p class="sub">Condense long text into key points</p>
+<textarea id="input" placeholder="Paste your long text, conversation, or document here...">The development team has been working on implementing the new authentication system for the past three sprints. During the first sprint, we focused on setting up the OAuth2 flow with Google and GitHub providers. The second sprint was dedicated to implementing JWT token management and refresh token rotation. In the current sprint, we are working on adding two-factor authentication using TOTP. There have been some challenges with the token refresh mechanism - specifically, race conditions when multiple requests are made simultaneously. The team has proposed using a token queue system to handle this. Additionally, the UI team has completed the login and registration pages, but the password reset flow is still in progress. We expect to have all authentication features complete by the end of next sprint, after which we will begin security auditing.</textarea>
+<div class="controls">
+<select id="level">
+<option value="brief">Brief (1-2 sentences)</option>
+<option value="moderate" selected>Moderate (3-5 key points)</option>
+<option value="detailed">Detailed (full outline)</option>
+</select>
+<button onclick="summarize()">⚡ Summarize</button>
+</div>
+<div class="stats">
+<div class="stat"><div class="num" id="origTokens">0</div><div class="label">Original Tokens</div></div>
+<div class="stat"><div class="num" id="summTokens">0</div><div class="label">Summary Tokens</div></div>
+<div class="stat"><div class="num" id="reduction">0%</div><div class="label">Reduction</div></div>
+</div>
+<div class="output empty" id="output">Click "Summarize" to condense your text</div>
+<div id="tags" style="margin-top:12px"></div>
+</div>
+<div class="footer">ContextFlow — Context Summarizer</div>
+<script>
+function estimateTokens(t){return Math.ceil(t.length/4)}
+function extractSentences(text){return text.match(/[^.!?]+[.!?]+/g)||[text]}
+function scoreSentence(s,keywords){
+let score=0;
+const lower=s.toLowerCase();
+keywords.forEach(k=>{if(lower.includes(k))score+=3});
+if(s.length>20&&s.length<150)score+=2;
+if(/\b(team|sprint|completed|challenge|proposed|expect|progress)\b/i.test(s))score+=2;
+return score;
+}
+function summarize(){
+const text=document.getElementById('input').value.trim();
+const level=document.getElementById('level').value;
+const origTokens=estimateTokens(text);
+const sentences=extractSentences(text);
+const keywords=["authentication","oauth","jwt","token","two-factor","2fa","totp","password","security","sprint","challenges","completed","progress"];
+const scored=sentences.map(s=>({text:s.trim(),score:scoreSentence(s,keywords)})).filter(s=>s.text.length>10);
+scored.sort((a,b)=>b.score-a.score);
+let count=level==="brief"?2:level==="moderate"?4:Math.min(8,scored.length);
+const selected=scored.slice(0,count).sort((a,b)=>text.indexOf(a.text)-text.indexOf(b.text));
+const summary=selected.map(s=>s.text).join(" ");
+const summTokens=estimateTokens(summary);
+const pct=origTokens>0?Math.round((1-summTokens/origTokens)*100):0;
+document.getElementById('origTokens').textContent=origTokens;
+document.getElementById('summTokens').textContent=summTokens;
+document.getElementById('reduction').textContent=pct+'%';
+const el=document.getElementById('output');
+el.textContent=summary;
+el.classList.remove('empty');
+const tags=["auth","oauth2","jwt","2fa","sprint-3"];
+document.getElementById('tags').innerHTML=tags.map(t=>`<span class="badge">${t}</span>`).join('');
+}
+summarize();
+</script>
+</body>
+</html>
